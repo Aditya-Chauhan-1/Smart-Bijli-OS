@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Whole-Home Smart Bijli OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-5">
+
+    <!-- Top Master Control Bar -->
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-emerald-500 text-slate-950 font-black flex items-center justify-center text-xl">⚡</div>
+        <div>
+          <h1 class="text-lg font-bold text-white">Whole-Home Smart Bijli OS</h1>
+          <p id="hw-status" class="text-xs text-rose-400">○ Hardware Offline</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="source-btn" onclick="sendMsg({ action: 'SWITCH_SOURCE' })"
+          class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/40">
+          Source: GRID
+        </button>
+        <button id="mcb-btn" onclick="sendMsg({ action: 'TOGGLE_MCB' })"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">
+          MAIN MCB: ON
+        </button>
+        <button onclick="sendMsg({ action: 'ALL_OFF' })"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white">
+          MASTER OFF
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Energy & Bill Metrics -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Total Home Load</p>
+        <p id="stat-watts" class="text-2xl font-bold text-amber-400 mt-1">0 W</p>
+        <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2 overflow-hidden">
+          <div id="load-bar" class="bg-emerald-400 h-full transition-all" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Grid Voltage</p>
+        <p id="stat-voltage" class="text-2xl font-bold text-sky-400 mt-1">231.5 V</p>
+        <p id="stat-amps" class="text-[11px] text-slate-500 mt-1">Current: 0.00 A</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Live Cost / Hr</p>
+        <p id="stat-cost" class="text-2xl font-bold text-emerald-400 mt-1">₹0.00</p>
+        <p class="text-[11px] text-slate-500 mt-1">@ ₹7.00 / Unit</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Session Units</p>
+        <p id="stat-kwh" class="text-2xl font-bold text-purple-400 mt-1">0.0000</p>
+        <p class="text-[11px] text-slate-500 mt-1">kWh Meter</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 col-span-2 lg:col-span-1">
+        <p class="text-xs text-slate-400">AI Overload Guard</p>
+        <button id="ai-btn" onclick="sendMsg({ action: 'TOGGLE_AI_GUARD' })"
+          class="mt-2 w-full py-2 rounded-xl text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
+          ON (3000W Limit)
+        </button>
+      </div>
+    </div>
+
+    <!-- Smart Scenes -->
+    <div class="flex flex-wrap gap-2">
+      <button onclick="sendMsg({ action: 'APPLY_SCENE', scene: 'night' })" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 hover:border-emerald-500/50 text-emerald-300">🌙 Night Mode</button>
+      <button onclick="sendMsg({ action: 'APPLY_SCENE', scene: 'away' })" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 hover:border-sky-500/50 text-sky-300">🔒 Away Mode (Only Fridge)</button>
+      <button onclick="sendMsg({ action: 'PUMP_TIMER', seconds: 15 })" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 hover:border-cyan-500/50 text-cyan-300">⏱️ Water Pump 15s Auto-Off</button>
+      <button onclick="sendMsg({ action: 'APPLY_SCENE', scene: 'stress' })" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 border border-slate-800 hover:border-amber-500/50 text-amber-300">⚡ Test All 8 Circuits</button>
+    </div>
+
+    <!-- All 8 Home Circuits -->
+    <div id="devices-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+    <!-- Hindi/English AI Command & Live Telemetry Logs -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-bold">Smart Voice / Text Command</h2>
+          <p class="text-xs text-slate-400 mt-1 mb-3">Try: "fan 50%", "pump on", "geyser band karo", "inverter mode", "sab off"</p>
+        </div>
+        <form onsubmit="handleCommand(event)" class="flex gap-2">
+          <input id="cmd-input" type="text" placeholder="Type command in Hindi or English..."
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Execute</button>
+        </form>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <h2 class="text-sm font-bold mb-2">Live Telemetry & Protection Logs</h2>
+        <div id="logs-box" class="bg-slate-950 border border-slate-800 rounded-xl p-3 h-36 overflow-y-auto font-mono text-[11px] space-y-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
+    let ws;
+
+    function connectWS() {
+      ws = new WebSocket(`${wsProto}//${location.host}/ws/app`);
+      ws.onclose = () => setTimeout(connectWS, 2000);
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === "STATE_UPDATE") render(msg.data);
+      };
+    }
+
+    function sendMsg(payload) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+    }
+
+    function handleCommand(e) {
+      e.preventDefault();
+      const input = document.getElementById("cmd-input");
+      const t = input.value.trim().toLowerCase();
+      if (!t) return;
+      input.value = "";
+
+      if (t.includes("sab off") || t.includes("sab band") || t.includes("all off")) return sendMsg({ action: "ALL_OFF" });
+      if (t.includes("inverter") || t.includes("grid")) return sendMsg({ action: "SWITCH_SOURCE" });
+
+      const numMatch = t.match(/(\d+)/);
+      if (numMatch && (t.includes("fan") || t.includes("pankha"))) {
+        return sendMsg({ action: "SET_LEVEL", device_id: "relay_2", level: parseInt(numMatch[1]) });
+      }
+      if (numMatch && (t.includes("hall") || t.includes("light"))) {
+        return sendMsg({ action: "SET_LEVEL", device_id: "relay_1", level: parseInt(numMatch[1]) });
+      }
+
+      const map = [
+        ["hall", "relay_1"], ["fan", "relay_2"], ["pankha", "relay_2"],
+        ["bedroom", "relay_3"], ["tv", "relay_4"], ["wifi", "relay_4"],
+        ["fridge", "relay_5"], ["pump", "relay_6"], ["motor", "relay_6"],
+        ["geyser", "relay_7"], ["heater", "relay_7"], ["ac", "relay_8"]
+      ];
+      for (const [key, id] of map) {
+        if (t.includes(key)) return sendMsg({ action: "TOGGLE_DEVICE", device_id: id });
+      }
+    }
+
+    function render(s) {
+      const hw = document.getElementById("hw-status");
+      hw.textContent = s.hardware_online ? "● Master ESP32 Online (8 Circuits)" : "○ Hardware Offline";
+      hw.className = s.hardware_online ? "text-xs text-emerald-400 font-semibold" : "text-xs text-rose-400";
+
+      const mcbBtn = document.getElementById("mcb-btn");
+      mcbBtn.textContent = s.main_mcb_on ? "MAIN MCB: ON" : "MAIN MCB: TRIPPED";
+      mcbBtn.className = `px-4 py-2 rounded-xl text-xs font-bold ${s.main_mcb_on ? "bg-emerald-600 text-white" : "bg-rose-600 text-white animate-pulse"}`;
+
+      const srcBtn = document.getElementById("source-btn");
+      srcBtn.textContent = `Source: ${s.power_source}`;
+      srcBtn.className = `px-3.5 py-2 rounded-xl text-xs font-bold border ${s.power_source === "GRID" ? "bg-sky-500/20 text-sky-300 border-sky-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40"}`;
+
+      document.getElementById("stat-watts").textContent = `${s.total_watts} W`;
+      document.getElementById("stat-voltage").textContent = `${s.voltage} V`;
+      document.getElementById("stat-amps").textContent = `Current: ${(s.total_watts / s.voltage).toFixed(2)} A`;
+      document.getElementById("stat-cost").textContent = `₹${((s.total_watts / 1000) * 7).toFixed(2)}`;
+      document.getElementById("stat-kwh").textContent = s.session_kwh.toFixed(4);
+      document.getElementById("ai-btn").textContent = s.ai_guard_enabled ? "ON (3000W Limit)" : "DISABLED";
+
+      const pct = Math.min(100, (s.total_watts / s.max_watt_limit) * 100);
+      document.getElementById("load-bar").style.width = `${pct}%`;
+
+      const grid = document.getElementById("devices-grid");
+      grid.innerHTML = Object.entries(s.devices).map(([id, d]) => {
+        const isLive = s.main_mcb_on && d.on;
+        const activeWatts = isLive ? (d.type === "dimmer" ? Math.round(d.base_watts * d.level / 100) : d.base_watts) : 0;
+        const sliderHtml = d.type === "dimmer" ? `
+          <div class="mt-3 pt-2 border-t border-slate-800" onclick="event.stopPropagation()">
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>${id === "relay_2" ? "Fan Speed" : "Brightness"}</span>
+              <span class="text-emerald-400 font-bold">${d.level}%</span>
+            </div>
+            <input type="range" min="0" max="100" step="10" value="${d.level}"
+              onchange="sendMsg({ action: 'SET_LEVEL', device_id: '${id}', level: this.value })"
+              class="w-full accent-emerald-500 cursor-pointer" />
+          </div>` : "";
+
+        const timerTag = (id === "relay_6" && s.pump_timer_remaining > 0)
+          ? `<span class="text-[10px] bg-cyan-500/20 text-cyan-300 px-1.5 py-0.5 rounded ml-1">${s.pump_timer_remaining}s</span>` : "";
+
+        return `
+          <div onclick="sendMsg({ action: 'TOGGLE_DEVICE', device_id: '${id}' })"
+            class="cursor-pointer bg-slate-900 border ${isLive ? "border-emerald-500/70" : "border-slate-800"} rounded-2xl p-4 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] uppercase tracking-wider text-slate-500">${d.room} • GPIO ${d.pin}</span>
+                <h3 class="font-bold text-sm text-white mt-0.5">${d.name}${timerTag}</h3>
+                <p class="text-xs text-slate-400 mt-0.5">${activeWatts}W / ${d.base_watts}W</p>
+              </div>
+              <span class="px-3 py-1.5 rounded-lg text-xs font-bold ${isLive ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-400"}">
+                ${isLive ? "ON" : "OFF"}
+              </span>
+            </div>
+            ${sliderHtml}
+          </div>`;
+      }).join("");
+
+      const logs = document.getElementById("logs-box");
+      logs.innerHTML = s.logs.map(l => {
+        const c = l.level === "error" ? "text-rose-400" : l.level === "success" ? "text-emerald-400" : l.level === "warn" ? "text-amber-300" : "text-slate-300";
+        return `<div class="${c}">[${l.time}] ${l.text}</div>`;
+      }).join("");
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
